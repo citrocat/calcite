@@ -185,3 +185,108 @@ impl eframe::App for Window {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, mpsc};
+
+    use eframe::egui::{self, ColorImage, Pos2, RawInput, Rect, TextureOptions, Vec2};
+
+    use super::*;
+    use crate::config::Config;
+    use crate::gui::{Completion, PlayerEntry};
+    use crate::wake::Wake;
+
+    #[test]
+    fn renders_full_dashboard_and_popover_across_states() {
+        let config = Config::load().expect("built-in server.toml is valid");
+        let settings = config.gui;
+        let ctx = egui::Context::default();
+        let theme = Theme::new(&settings.colours, &settings.layout, &settings.icons);
+        theme.install(&ctx, &settings);
+
+        let pixels = settings.icon_pixels as usize;
+        let rgba = settings.mark.rgba(settings.icon_pixels);
+        let mark = ctx.load_texture(
+            MARK_TEXTURE,
+            ColorImage::from_rgba_unmultiplied([pixels, pixels], &rgba),
+            TextureOptions::LINEAR,
+        );
+        let preferences = Store::load(&settings);
+        let link = Arc::new(Link::new(settings.stats.player_list_ticks));
+        let (tx, _rx) = mpsc::channel();
+        let events = EventSender::new(tx, Wake::default());
+
+        let mut window = Window::new(settings.clone(), theme, mark, preferences, Arc::clone(&link), events);
+
+        // Frame 1: Empty / starting state at minimum window dimensions
+        let min_input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(settings.min_width, settings.min_height))),
+            ..Default::default()
+        };
+        let mut out1 = ctx.run_ui(min_input, |ui| {
+            window.stats.sample(&window.link);
+            egui::CentralPanel::default().show(ui, |ui| {
+                window.console.show(ui, &window.theme, &window.settings, &window.link, &window.events);
+            });
+        });
+        assert!(!out1.shapes.is_empty(), "empty state produced shapes");
+        out1.textures_delta.clear();
+
+        // Frame 2: Running state with players, logs, completions, and open Settings popover
+        link.set_running("192.168.1.10", 25565);
+        link.set_average_tick(4_200_000);
+        link.set_players(vec![
+            PlayerEntry { name: "Alex".to_owned(), operator: true },
+            PlayerEntry { name: "Steve".to_owned(), operator: false },
+        ]);
+        link.set_completion(Completion {
+            command: "gamemode ".to_owned(),
+            start: 9,
+            options: vec!["survival".to_owned(), "creative".to_owned(), "spectator".to_owned()],
+        });
+        window.console.add("[12:30:01] [Server thread/INFO]: Starting minecraft server version 26.3\n");
+        window.console.add("[12:30:02] [Server thread/WARN]: Can't keep up! Is the server overloaded?\n");
+        window.console.add("[12:30:03] [Server thread/ERROR]: Sample error line for layout check\n");
+        window.preferences.toggle();
+
+        let full_input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(settings.width, settings.height))),
+            ..Default::default()
+        };
+        let mut out2 = ctx.run_ui(full_input, |ui| {
+            let layout = window.theme.layout.clone();
+            let context = ui.ctx().clone();
+            let state = header::State {
+                mark: &window.mark,
+                address: window.link.address(),
+                closing: window.closing,
+                confirm: window.preferences.current().confirm,
+                settings_open: window.preferences.is_open(),
+            };
+            let mut action = None;
+            let header_frame = Frame::NONE.fill(window.theme.header_bg).inner_margin(Margin::symmetric(layout.padding + 2, 0));
+            egui::Panel::top("header").exact_size(layout.header_height).show_separator_line(false).frame(header_frame).show(ui, |ui| {
+                action = header::show(ui, &window.theme, &window.settings.texts, &state, &mut window.copied);
+            });
+            let _ = action;
+            let entries = window.link.players();
+            let side = Frame::NONE.fill(window.theme.ground).inner_margin(Margin { left: layout.gap, right: 0, top: layout.gap, bottom: layout.gap });
+            egui::Panel::left("side").resizable(false).exact_size(layout.side_width).show_separator_line(false).frame(side).show(ui, |ui| {
+                window.stats.show(ui, &window.theme, &window.settings.texts);
+                window.players.show(ui, &window.theme, &window.settings, window.preferences.current(), &entries, &window.events);
+            });
+            let main = Frame::NONE.fill(window.theme.ground).inner_margin(Margin::same(layout.gap));
+            egui::CentralPanel::default().frame(main).show(ui, |ui| {
+                window.theme.card().show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.set_height(ui.available_height());
+                    window.console.show(ui, &window.theme, &window.settings, &window.link, &window.events);
+                });
+            });
+            let _ = window.preferences.show(&context, &window.theme, &window.settings);
+        });
+        assert!(out2.shapes.len() > 20, "dashboard rendered full shape tree");
+        out2.textures_delta.clear();
+    }
+}

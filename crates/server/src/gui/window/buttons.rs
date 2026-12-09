@@ -15,17 +15,6 @@ pub enum Tone {
     DangerArmed,
 }
 
-pub fn icon_button(ui: &mut egui::Ui, theme: &Theme, icon: &[IconShape], label: &str, colour: Option<Color32>) -> Response {
-    let tone = if colour == Some(theme.error) {
-        Tone::DangerArmed
-    } else if colour == Some(theme.accent) {
-        Tone::Active
-    } else {
-        Tone::Subtle
-    };
-    styled_button(ui, theme, Some(icon), label, tone)
-}
-
 pub fn styled_button(
     ui: &mut egui::Ui,
     theme: &Theme,

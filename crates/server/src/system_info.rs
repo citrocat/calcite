@@ -27,13 +27,15 @@ mod platform {
 
     const OS_RELEASE: &str = "/etc/os-release";
     const KERNEL: &str = "/proc/sys/kernel/osrelease";
+    #[cfg(not(target_os = "macos"))]
     const STATUS: &str = "/proc/self/status";
-    #[cfg(feature = "gui")]
+    #[cfg(all(feature = "gui", not(target_os = "macos")))]
     const MEMINFO: &str = "/proc/meminfo";
     const HOSTNAME: &str = "/etc/hostname";
     const PRETTY_NAME: &str = "PRETTY_NAME=";
+    #[cfg(not(target_os = "macos"))]
     const RESIDENT: &str = "VmRSS:";
-    #[cfg(feature = "gui")]
+    #[cfg(all(feature = "gui", not(target_os = "macos")))]
     const TOTAL: &str = "MemTotal:";
 
     pub fn distribution() -> String {
@@ -54,7 +56,6 @@ mod platform {
 
     #[cfg(target_os = "macos")]
     pub fn resident_kilobytes() -> u64 {
-        let _ = (STATUS, RESIDENT);
         std::process::Command::new("/bin/ps")
             .args(["-o", "rss=", "-p", &std::process::id().to_string()])
             .output()
@@ -72,7 +73,6 @@ mod platform {
     #[cfg(all(feature = "gui", target_os = "macos"))]
     pub fn total_kilobytes() -> u64 {
         use std::sync::OnceLock;
-        let _ = (MEMINFO, TOTAL, kilobytes_field as fn(&str, &str) -> u64);
         static TOTAL_KB: OnceLock<u64> = OnceLock::new();
         *TOTAL_KB.get_or_init(|| {
             std::process::Command::new("/usr/sbin/sysctl")
@@ -89,6 +89,7 @@ mod platform {
         fs::read_to_string(HOSTNAME).map(|name| name.trim().to_owned()).unwrap_or_default()
     }
 
+    #[cfg(not(target_os = "macos"))]
     fn kilobytes_field(file: &str, name: &str) -> u64 {
         fs::read_to_string(file)
             .ok()

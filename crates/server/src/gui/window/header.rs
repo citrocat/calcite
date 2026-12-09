@@ -54,7 +54,11 @@ pub fn show(ui: &mut egui::Ui, theme: &Theme, texts: &Texts, state: &State, copi
                     ui.painter().circle_filled(dot.center(), STATUS_CORE, colour);
                     ui.label(RichText::new(status).font(theme.small_bold()).color(colour));
                     if state.address.is_some() && !state.closing {
-                        ui.label(RichText::new("·").font(theme.small()).color(tint(colour, 140)));
+                        let (sep, _) = ui.allocate_exact_size(Vec2::new(3.0, 10.0), Sense::hover());
+                        ui.painter().line_segment(
+                            [egui::pos2(sep.center().x, sep.top() + 1.0), egui::pos2(sep.center().x, sep.bottom() - 1.0)],
+                            Stroke::new(1.0, tint(colour, 95)),
+                        );
                         ui.label(RichText::new(uptime(texts)).font(theme.small()).color(theme.text));
                     }
                 });
