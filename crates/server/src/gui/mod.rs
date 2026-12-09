@@ -5,7 +5,7 @@ mod settings;
 mod window;
 
 use std::net::{Ipv4Addr, UdpSocket};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 pub use settings::GuiSettings;
@@ -37,6 +37,7 @@ pub struct Link {
     address: Mutex<Option<String>>,
     completion: Mutex<Option<Completion>>,
     repaint: Mutex<Option<Box<dyn Fn() + Send>>>,
+    stopped: AtomicBool,
 }
 
 impl Link {
@@ -89,6 +90,7 @@ impl Link {
             address: Mutex::default(),
             completion: Mutex::default(),
             repaint: Mutex::default(),
+            stopped: AtomicBool::new(false),
         }
     }
 
@@ -113,6 +115,16 @@ impl Link {
     fn completion_for(&self, command: &str) -> Option<Completion> {
         self.completion.lock().ok().and_then(|completion| completion.as_ref().filter(|completion| completion.command == command).cloned())
     }
+
+    fn is_stopped(&self) -> bool {
+        self.stopped.load(Ordering::Relaxed)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn mark_stopped(&self) {
+        self.stopped.store(true, Ordering::Relaxed);
+        self.request_repaint();
+    }
 }
 
 fn lan_address() -> Option<String> {
@@ -130,7 +142,63 @@ fn headless() -> bool {
     cfg!(all(unix, not(target_os = "macos"))) && std::env::var_os("DISPLAY").is_none_or(|display| display.is_empty())
 }
 
-#[cfg(feature = "gui")]
+#[cfg(all(feature = "gui", target_os = "macos"))]
+pub type MainThreadLaunch = (GuiSettings, Arc<Link>, EventSender);
+
+#[cfg(all(feature = "gui", target_os = "macos"))]
+static MACOS_LAUNCH: Mutex<Option<std::sync::mpsc::Sender<MainThreadLaunch>>> = Mutex::new(None);
+
+#[cfg(all(feature = "gui", target_os = "macos"))]
+static MACOS_LINK: Mutex<Option<Arc<Link>>> = Mutex::new(None);
+
+#[cfg(all(feature = "gui", target_os = "macos"))]
+pub fn prepare_main_thread() -> std::sync::mpsc::Receiver<MainThreadLaunch> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    if let Ok(mut slot) = MACOS_LAUNCH.lock() {
+        *slot = Some(tx);
+    }
+    rx
+}
+
+#[cfg(all(feature = "gui", target_os = "macos"))]
+pub fn finish_main_thread() {
+    if let Ok(mut slot) = MACOS_LAUNCH.lock() {
+        *slot = None;
+    }
+    if let Ok(mut slot) = MACOS_LINK.lock()
+        && let Some(link) = slot.take()
+    {
+        link.mark_stopped();
+    }
+}
+
+#[cfg(all(feature = "gui", target_os = "macos"))]
+pub fn run_on_main_thread((settings, link, events): MainThreadLaunch) {
+    let _ = THREAD_NAME;
+    window::run(settings, link, events);
+}
+
+#[cfg(all(feature = "gui", target_os = "macos"))]
+pub fn show(settings: &GuiSettings, events: EventSender) -> Option<Arc<Link>> {
+    let link = Arc::new(Link::new(settings.stats.player_list_ticks));
+    let sent = MACOS_LAUNCH
+        .lock()
+        .ok()
+        .and_then(|mut slot| slot.take())
+        .is_some_and(|tx| tx.send((settings.clone(), Arc::clone(&link), events)).is_ok());
+    if sent {
+        if let Ok(mut active) = MACOS_LINK.lock() {
+            *active = Some(Arc::clone(&link));
+        }
+        calcite_console::detach_own_console();
+        Some(link)
+    } else {
+        crate::log::error("Couldn't build server GUI: main thread receiver unavailable");
+        None
+    }
+}
+
+#[cfg(all(feature = "gui", not(target_os = "macos")))]
 pub fn show(settings: &GuiSettings, events: EventSender) -> Option<Arc<Link>> {
     let link = Arc::new(Link::new(settings.stats.player_list_ticks));
     let window_link = Arc::clone(&link);

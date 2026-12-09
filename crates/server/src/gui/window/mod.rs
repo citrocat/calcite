@@ -121,6 +121,10 @@ impl eframe::App for Window {
             self.console.add(&chunk);
         }
         self.stats.sample(&self.link);
+        if self.link.is_stopped() {
+            context.send_viewport_cmd(ViewportCommand::Close);
+            return;
+        }
         if context.input(|input| input.viewport().close_requested()) {
             context.send_viewport_cmd(ViewportCommand::CancelClose);
             self.stop(context);
