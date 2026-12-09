@@ -41,6 +41,10 @@ impl Store {
         &self.current
     }
 
+    pub fn is_open(&self) -> bool {
+        self.open
+    }
+
     pub fn toggle(&mut self) {
         self.open = !self.open;
     }

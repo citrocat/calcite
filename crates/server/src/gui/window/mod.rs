@@ -135,12 +135,31 @@ impl eframe::App for Window {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let layout = self.theme.layout.clone();
         let context = ui.ctx().clone();
-        let state = header::State { mark: &self.mark, address: self.link.address(), closing: self.closing, confirm: self.preferences.current().confirm };
+        let state = header::State {
+            mark: &self.mark,
+            address: self.link.address(),
+            closing: self.closing,
+            confirm: self.preferences.current().confirm,
+            settings_open: self.preferences.is_open(),
+        };
         let mut action = None;
-        let header = Frame::NONE.fill(self.theme.card).inner_margin(Margin::symmetric(layout.padding, 0));
-        egui::Panel::top("header").exact_size(layout.header_height).show_separator_line(false).frame(header).show(ui, |ui| {
-            action = header::show(ui, &self.theme, &self.settings.texts, &state, &mut self.copied);
-        });
+        let header = Frame::NONE
+            .fill(self.theme.header_bg)
+            .inner_margin(Margin::symmetric(layout.padding + 2, 0));
+        let header_resp = egui::Panel::top("header")
+            .exact_size(layout.header_height)
+            .show_separator_line(false)
+            .frame(header)
+            .show(ui, |ui| {
+                action = header::show(ui, &self.theme, &self.settings.texts, &state, &mut self.copied);
+            });
+        let bottom = header_resp.response.rect.bottom();
+        let left = header_resp.response.rect.left();
+        let right = header_resp.response.rect.right();
+        ui.painter().line_segment(
+            [egui::pos2(left, bottom - 0.5), egui::pos2(right, bottom - 0.5)],
+            egui::Stroke::new(1.0, self.theme.border),
+        );
         match action {
             Some(Action::Settings) => self.preferences.toggle(),
             Some(Action::Folder) => self.open_folder(),
