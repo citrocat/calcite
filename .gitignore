@@ -1,5 +1,7 @@
+/.vanilla
 /.vanilla/
 /target/
 /dump/
 /symbols/
 /.rivals/
+/.worktree/

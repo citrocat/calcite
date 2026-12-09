@@ -152,6 +152,29 @@ Caused by: {cause}"));
             return ExitCode::FAILURE;
         }
     };
+    #[cfg(all(feature = "gui", target_os = "macos"))]
+    if gui::wanted(options.has(options::NOGUI)) {
+        let rx = gui::prepare_main_thread();
+        let worker = std::thread::Builder::new()
+            .name("calcite-runtime".to_owned())
+            .spawn(move || {
+                let code = runtime.block_on(server::run(properties, &config, &options));
+                gui::finish_main_thread();
+                code
+            });
+        return match worker {
+            Ok(handle) => {
+                if let Ok(launch) = rx.recv() {
+                    gui::run_on_main_thread(launch);
+                }
+                handle.join().unwrap_or(ExitCode::FAILURE)
+            }
+            Err(error) => {
+                log::error(&format!("Failed to start the runtime thread: {error}"));
+                ExitCode::FAILURE
+            }
+        };
+    }
     runtime.block_on(server::run(properties, &config, &options))
 }
 

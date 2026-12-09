@@ -177,10 +177,10 @@ game-files-failed = "Failed to get the vanilla game files"
 # and smallest sizes in pixels.
 title = "Calcite Server"
 closing-title = "Calcite Server - shutting down"
-width = 980.0
-height = 620.0
-min-width = 820.0
-min-height = 420.0
+width = 1060.0
+height = 680.0
+min-width = 860.0
+min-height = 480.0
 # The mark below is drawn at icon-pixels for the window icon and the header; build/main.rs packs
 # it at each of file-icon-pixels into the Windows executable's icon.
 icon-pixels = 64
@@ -239,10 +239,10 @@ copy = "Copy"
 copied = "Copied"
 memory = "Memory"
 memory-value = "{used} MB"
-memory-detail = "{share}% of {total} GB"
+memory-detail = "{share}% / {total} GB"
 tick = "Tick time"
 tick-value = "{millis} ms"
-tick-detail = "{tps} ticks per second"
+tick-detail = "{tps} TPS"
 players = "Players"
 nobody = "Nobody is online"
 console = "Console"
@@ -270,19 +270,19 @@ close = "Close"
 [gui.layout]
 # Sizes in pixels: the side column, the gap between and padding inside the cards, their corner
 # radius, the header's height and mark, and the graphs' height.
-side-width = 300.0
+side-width = 312.0
 gap = 12
 padding = 14
 corner = 10
-header-height = 56.0
-header-mark = 28.0
-graph-height = 42.0
-graph-line = 1.5
-text-size = 14.0
-small-size = 12.0
+header-height = 60.0
+header-mark = 30.0
+graph-height = 52.0
+graph-line = 1.6
+text-size = 13.5
+small-size = 11.5
 value-size = 22.0
-brand-size = 18.0
-log-size = 13.0
+brand-size = 17.5
+log-size = 12.5
 icon-size = 14.0
 
 [gui.icons]
@@ -340,6 +340,7 @@ text = [
     "/usr/share/fonts/TTF/DejaVuSans.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
     "/usr/share/fonts/liberation-sans/LiberationSans-Regular.ttf",
+    "/System/Library/Fonts/SFNS.ttf",
     "/System/Library/Fonts/Helvetica.ttc",
 ]
 bold = [
@@ -351,6 +352,7 @@ bold = [
     "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
     "/usr/share/fonts/liberation-sans/LiberationSans-Bold.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
 ]
 log = [
     "C:/Windows/Fonts/consola.ttf",
@@ -360,6 +362,7 @@ log = [
     "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
     "/usr/share/fonts/liberation-mono/LiberationMono-Regular.ttf",
+    "/System/Library/Fonts/SFNSMono.ttf",
     "/System/Library/Fonts/Menlo.ttc",
 ]
 
@@ -367,15 +370,15 @@ log = [
 # RGB colours: the window ground, the header and cards, buttons and graph baselines, the console and input
 # wells, text and dimmed text, Calcite's green for accents, and the warning and error colours,
 # also used for WARN and ERROR console lines.
-ground = 0x111315
-card = 0x1a1d21
-border = 0x272b30
-well = 0x0c0e10
-text = 0xe6e8ea
-dim = 0x878f97
-accent = 0x4fae4a
-warn = 0xe3a83b
-error = 0xec5f57
+ground = 0x0b0e12
+card = 0x12171e
+border = 0x1f2733
+well = 0x080a0e
+text = 0xeef2f7
+dim = 0x7c8a9e
+accent = 0x3bd16f
+warn = 0xf5a623
+error = 0xf05252
 
 [gui.mark]
 # Calcite's logo drawn in code instead of shipped as an image: the same shape as the logo on the
